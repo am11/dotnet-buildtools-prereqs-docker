@@ -18,11 +18,13 @@ set -euo pipefail
 
 usage()
 {
-    echo "Usage: $0 <BuildArch> [--libc glibc|musl] [--rootfsdir <directory>] [--cachedir <directory>]"
+    echo "Usage: $0 <BuildArch> [--libc glibc|musl] [--rootfsdir <directory>] [--cachedir <directory>] [--mirror <url>]"
     echo "BuildArch can be: arm, arm64, loongarch64, ppc64le, riscv64, s390x, x64"
     echo "--libc      - C library to build the rootfs with (default: glibc)"
     echo "--rootfsdir - output directory (default: \$ROOTFS_DIR or .tools/rootfs/<BuildArch>)"
     echo "--cachedir  - directory to keep downloaded tarballs across runs"
+    echo "--mirror    - download all tarballs, including the ones crosstool-ng fetches, from <url>/<file>"
+    echo "              instead of upstream"
     exit 1
 }
 
@@ -55,6 +57,7 @@ __BuildArch=
 __Libc=glibc
 __RootfsDir="${ROOTFS_DIR:-}"
 __CacheDir=
+__MirrorUrl=
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -62,6 +65,7 @@ while [[ $# -gt 0 ]]; do
         --libc|-libc) shift; __Libc="$1" ;;
         --rootfsdir|-rootfsdir) shift; __RootfsDir="$1" ;;
         --cachedir|-cachedir) shift; __CacheDir="$1" ;;
+        --mirror|-mirror) shift; __MirrorUrl="${1%/}" ;;
         *) [[ -z "$__BuildArch" ]] && __BuildArch="$1" || usage ;;
     esac
     shift
@@ -187,6 +191,7 @@ download()
 {
     local name="$1" url file
     url="$(dep "$name" 4)"
+    [[ -n "$__MirrorUrl" ]] && url="$__MirrorUrl/$(basename "$url")"
     file="$(archive "$name")"
     if [[ ! -f "$file" ]]; then
         if [[ "$__hasWget" == 1 ]]; then
@@ -255,6 +260,12 @@ else
     __CtLibcConfig="CT_LIBC_MUSL=y
 CT_TARGET_VENDOR=\"alpine\""
 fi
+__CtMirror=
+if [[ -n "$__MirrorUrl" ]]; then
+    __CtMirror="CT_USE_MIRROR=y
+CT_FORCE_MIRROR=y
+CT_MIRROR_BASE_URL=\"$__MirrorUrl\""
+fi
 cat > "$__WorkDir/ctng-build/defconfig" <<EOF
 CT_CONFIG_VERSION="4"
 CT_EXPERIMENTAL=y
@@ -266,6 +277,7 @@ CT_SAVE_TARBALLS=y
 CT_VERIFY_DOWNLOAD_DIGEST_SHA256=y
 CT_LOG_PROGRESS_BAR=n
 # CT_PREFIX_DIR_RO is not set
+$__CtMirror
 $__CtngArch
 CT_KERNEL_LINUX=y
 $__CtLinux

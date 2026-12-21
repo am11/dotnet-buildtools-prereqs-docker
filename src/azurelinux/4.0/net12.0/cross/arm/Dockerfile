@@ -3,7 +3,7 @@ ARG ROOTFS_DIR=/crossrootfs/arm
 FROM mcr.microsoft.com/dotnet-buildtools/prereqs:azurelinux-4.0-net12.0-crossdeps-builder-amd64 AS builder
 ARG ROOTFS_DIR
 
-RUN /scripts/eng/common/cross/crosstool-ng-build-rootfs.sh arm
+RUN /scripts/eng/common/cross/crosstool-ng-build-rootfs.sh arm --mirror https://netcorenativeassets.blob.core.windows.net/resource-packages/external/Linux
 
 RUN TARGET_TRIPLE="arm-linux-gnueabihf" && \
     GCC_VER=$(basename "$(find "$ROOTFS_DIR/usr/include/c++/" -mindepth 1 -maxdepth 1 -type d | sort -V | head -n1)") && \
